@@ -166,10 +166,7 @@ describe('lookupLink', () => {
           title: APPLE_TRACK_TITLE,
           artist: APPLE_TRACK_ARTIST,
           art: APPLE_TRACK_ART,
-          links: {
-            apple: 'https://music.apple.com/us/album/bohemian-rhapsody/1440806041?i=1440806768',
-            ...APPLE_TRACK_SEARCHES,
-          },
+          links: { apple: APPLE_TRACK.link, ...APPLE_TRACK_SEARCHES },
           exact: { apple: true, spotify: false, ytm: false },
           likely: NOTHING_LIKELY,
           spotifyAppSearch: APPLE_TRACK_APP_SEARCH,
