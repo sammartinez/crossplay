@@ -104,7 +104,7 @@ describe('useConversion', () => {
 
   describe('while a lookup is running', () => {
     it('is busy with the looking-up message and no error', () => {
-      mockSpotifyCase(SPOTIFY_TRACK.link, () => deferred<Response>().promise)
+      mockSpotifyCase({ oembed: () => deferred<Response>().promise })
       const { result } = renderHook(() => useConversion())
       act(() => result.current.convert(SPOTIFY_TRACK_RAW))
       expect(result.current.status).toBe('busy')
@@ -113,7 +113,7 @@ describe('useConversion', () => {
     })
 
     it('looks up the canonical link with oEmbed only', () => {
-      const { fetchMock } = mockSpotifyCase(SPOTIFY_TRACK.link, () => deferred<Response>().promise)
+      const { fetchMock } = mockSpotifyCase({ oembed: () => deferred<Response>().promise })
       const { result } = renderHook(() => useConversion())
       act(() => result.current.convert(SPOTIFY_TRACK_RAW))
       expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(SPOTIFY_TRACK.link)])
@@ -138,7 +138,7 @@ describe('useConversion', () => {
     })
 
     it('is done with an Apple link after one iTunes lookup and no fetch', async () => {
-      const { fetchMock, loads } = mockAppleCase({ data: fixture('itunes-lookup-album.json') })
+      const { fetchMock, loads } = mockAppleCase({ itunes: { data: fixture('itunes-lookup-album.json') } })
       const { result } = await convertAndSettle(APPLE_ALBUM.link)
       expect(result.current.status).toBe('done')
       expect(result.current.conversion?.title).toBe('A Night At The Opera (2011 Remaster)')
@@ -156,7 +156,7 @@ describe('useConversion', () => {
     })
 
     it('shares the resolved canonical link for a short link', async () => {
-      mockSpotifyCase(SPOTIFY_SHORT.link)
+      mockSpotifyCase({ link: SPOTIFY_SHORT.link })
       const { result } = await convertAndSettle(SPOTIFY_SHORT.link)
       expect(result.current.status).toBe('done')
       expect(sharedLink()).toBe(SPOTIFY_TRACK.link)
@@ -165,7 +165,10 @@ describe('useConversion', () => {
 
   describe('on failure', () => {
     it('shows the short-link message when a spotify.link URL could not be resolved', async () => {
-      mockSpotifyCase(SPOTIFY_SHORT.link, answerJson(fixture('spotify-oembed-no-player.json')))
+      mockSpotifyCase({
+        link: SPOTIFY_SHORT.link,
+        oembed: answerJson(fixture('spotify-oembed-no-player.json')),
+      })
       const { result } = await convertAndSettle(SPOTIFY_SHORT.link)
       expect(result.current.status).toBe('error')
       expect(result.current.isError).toBe(true)
@@ -174,7 +177,7 @@ describe('useConversion', () => {
     })
 
     it('shows the not-found message when the oEmbed request fails', async () => {
-      mockSpotifyCase(SPOTIFY_TRACK.link, failsToFetch)
+      mockSpotifyCase({ oembed: failsToFetch })
       const { result } = await convertAndSettle(SPOTIFY_TRACK_RAW)
       expect(result.current.status).toBe('error')
       expect(result.current.isError).toBe(true)
@@ -183,7 +186,7 @@ describe('useConversion', () => {
     })
 
     it('shows the not-found message after one request when oEmbed answers non-OK', async () => {
-      const { fetchMock } = mockSpotifyCase(SPOTIFY_TRACK.link, answerJson({}, 404))
+      const { fetchMock } = mockSpotifyCase({ oembed: answerJson({}, 404) })
       const { result } = await convertAndSettle(SPOTIFY_TRACK_RAW)
       expect(result.current.message).toBe(NOT_FOUND_MESSAGE)
       expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(SPOTIFY_TRACK.link)])
@@ -191,10 +194,9 @@ describe('useConversion', () => {
 
     // MR-011 N2 / PLAN-004 AC6: a blank oEmbed title is not a result.
     it('shows the not-found message, with no iTunes search, when the oEmbed title is blank', async () => {
-      const { fetchMock, loads } = mockSpotifyCase(
-        SPOTIFY_TRACK.link,
-        answerJson({ ...fixture<object>('spotify-oembed-track.json'), title: '' }),
-      )
+      const { fetchMock, loads } = mockSpotifyCase({
+        oembed: answerJson({ ...fixture<object>('spotify-oembed-track.json'), title: '' }),
+      })
       const { result } = await convertAndSettle(SPOTIFY_TRACK_RAW)
       expect(result.current.status).toBe('error')
       expect(result.current.isError).toBe(true)
@@ -205,7 +207,7 @@ describe('useConversion', () => {
     })
 
     it('leaves the page URL unchanged', async () => {
-      mockSpotifyCase(SPOTIFY_TRACK.link, answerJson({}, 404))
+      mockSpotifyCase({ oembed: answerJson({}, 404) })
       await convertAndSettle(SPOTIFY_TRACK_RAW)
       expect(sharedLink()).toBeNull()
     })
@@ -320,7 +322,7 @@ describe('useConversion', () => {
   describe('after unmount', () => {
     it('does not replace the page URL when the lookup finishes', async () => {
       const pending = deferred<Response>()
-      const { loads } = mockSpotifyCase(SPOTIFY_TRACK.link, () => pending.promise)
+      const { loads } = mockSpotifyCase({ oembed: () => pending.promise })
       const { result, unmount } = renderHook(() => useConversion())
       act(() => result.current.convert(SPOTIFY_TRACK_RAW))
       unmount()

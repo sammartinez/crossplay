@@ -111,10 +111,12 @@ async function waitForIdle() {
 // The Spotify track's oEmbed request waits until the test resolves it.
 function pendingFetch() {
   const pending: Deferred<Response>[] = []
-  const { fetchMock } = mockSpotifyCase(SPOTIFY_TRACK.link, () => {
-    const d = deferred<Response>()
-    pending.push(d)
-    return d.promise
+  const { fetchMock } = mockSpotifyCase({
+    oembed: () => {
+      const d = deferred<Response>()
+      pending.push(d)
+      return d.promise
+    },
   })
   const resolveAll = (body: unknown) =>
     act(async () => pending.forEach((d) => d.resolve(jsonResponse(body))))
@@ -262,7 +264,7 @@ describe('App', () => {
     })
 
     it('hides the artwork when there is none', async () => {
-      mockAppleCase({ data: fixture('itunes-lookup-empty.json') })
+      mockAppleCase({ itunes: { data: fixture('itunes-lookup-empty.json') } })
       render(<App />)
       submit(APPLE_TRACK.link)
       await waitForResult()
@@ -338,7 +340,7 @@ describe('App', () => {
     })
 
     it('uses the slug as the title and a blank artist when the iTunes lookup fails', async () => {
-      mockAppleCase('error')
+      mockAppleCase({ itunes: 'error' })
       render(<App />)
       submit(APPLE_TRACK.link)
       await waitForResult()
@@ -368,7 +370,7 @@ describe('App', () => {
     ] as [string, FetchAnswer][])(
       'shows the not-found message with the error style when oEmbed %s',
       async (_, oembed) => {
-        const { fetchMock, loads } = mockSpotifyCase(SPOTIFY_TRACK.link, oembed)
+        const { fetchMock, loads } = mockSpotifyCase({ oembed })
         render(<App />)
         submit(SPOTIFY_TRACK_RAW)
         await waitFor(() => expect(status()).toHaveTextContent(NOT_FOUND_MESSAGE))
@@ -625,7 +627,7 @@ describe('App', () => {
     })
 
     it('shows no picker when the iTunes search finds nothing', async () => {
-      mockReportedCase({ data: fixture('itunes-search-empty.json') })
+      mockReportedCase({ itunes: { data: fixture('itunes-search-empty.json') } })
       render(<App />)
       submit(REPORTED.link)
       await waitForResult()
@@ -640,7 +642,7 @@ describe('App', () => {
     })
 
     it('shows no picker when the iTunes search fails to load', async () => {
-      mockReportedCase('error')
+      mockReportedCase({ itunes: 'error' })
       render(<App />)
       submit(REPORTED.link)
       await waitForResult()

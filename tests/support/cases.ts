@@ -122,7 +122,9 @@ export const expectedShareText = (
 // fetch fails the test (see mockFetchOnly).
 
 // An Apple link: no fetch at all, and the iTunes lookup answers as `itunes` says.
-export function mockAppleCase(itunes: JsonpOutcome = { data: fixture('itunes-lookup-song.json') }) {
+export function mockAppleCase({
+  itunes = { data: fixture('itunes-lookup-song.json') },
+}: { itunes?: JsonpOutcome } = {}) {
   const fetchMock = mockFetchOnly({})
   const loads = mockJsonp(() => itunes)
   return { fetchMock, loads }
@@ -135,22 +137,22 @@ export const answerItunesSearchByEntity = (src: string): JsonpOutcome => ({
 })
 
 // A Spotify link: oEmbed answers `link` as `oembed` says, and iTunes search
-// answers as `itunes` says (by default, by entity).
-export function mockSpotifyCase(
-  link: string = SPOTIFY_TRACK.link,
-  oembed: FetchAnswer = answerJson(fixture('spotify-oembed-track.json')),
-  itunes: JsonpOutcome | ((src: string) => JsonpOutcome) = answerItunesSearchByEntity,
-) {
+// answers as `itunes` says (when not given, by entity).
+export function mockSpotifyCase({
+  link = SPOTIFY_TRACK.link,
+  oembed = answerJson(fixture('spotify-oembed-track.json')),
+  itunes,
+}: { link?: string; oembed?: FetchAnswer; itunes?: JsonpOutcome } = {}) {
   const fetchMock = mockFetchOnly({ [spotifyOembedUrl(link)]: oembed })
-  const loads = mockJsonp(typeof itunes === 'function' ? itunes : () => itunes)
+  const loads = mockJsonp(itunes === undefined ? answerItunesSearchByEntity : () => itunes)
   return { fetchMock, loads }
 }
 
 // The reported link: oEmbed answers with the reported response, and iTunes
 // search answers as `itunes` says.
-export function mockReportedCase(
-  itunes: JsonpOutcome = { data: fixture('itunes-search-aint-gettin-high.json') },
-) {
+export function mockReportedCase({
+  itunes = { data: fixture('itunes-search-aint-gettin-high.json') },
+}: { itunes?: JsonpOutcome } = {}) {
   const fetchMock = mockFetchOnly({
     [spotifyOembedUrl(REPORTED.link)]: answerJson(fixture('spotify-oembed-aint-gettin-high.json')),
   })
