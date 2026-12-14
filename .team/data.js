@@ -1,6 +1,6 @@
 window.TEAM = {
   "project": "crossplay",
-  "updated": "2026-11-10T14:21:24Z",
+  "updated": "2026-12-14T15:12:50Z",
   "plans": [
     {
       "id": "PLAN-001",
@@ -547,6 +547,33 @@ window.TEAM = {
       "needs_user": false,
       "opened": "2026-10-27T12:36:04Z",
       "updated": "2026-10-27T14:00:36Z"
+    },
+    {
+      "id": "MR-016",
+      "plan": null,
+      "title": "Test-helper follow-ups from PLAN-005",
+      "branch": "mr/016-test-helper-followups",
+      "size": "small",
+      "complexity": "low",
+      "author": "engineer",
+      "reviewer": "sr-engineer",
+      "second_reviewer": null,
+      "sets_pattern": false,
+      "stage": "done",
+      "second_round": 0,
+      "routing": null,
+      "status": "approved",
+      "round": 1,
+      "gate_attempts": 1,
+      "blocking": 0,
+      "nits": 0,
+      "findings": {
+        "TEST": 1
+      },
+      "screens": [],
+      "needs_user": false,
+      "opened": "2026-12-14T15:05:37Z",
+      "updated": "2026-12-14T15:11:02Z"
     }
   ],
   "events": [
@@ -1501,6 +1528,55 @@ window.TEAM = {
       "actor": "user",
       "type": "plan-done",
       "note": "approved; AC3 exempts purity absence check; PR opened"
+    },
+    {
+      "at": "2026-12-14T15:05:37Z",
+      "mr": "MR-016",
+      "actor": "orchestrator",
+      "type": "plan-drafted",
+      "note": "small path: PLAN-005 test-helper follow-ups"
+    },
+    {
+      "at": "2026-12-14T15:09:33Z",
+      "mr": "MR-016",
+      "actor": "engineer",
+      "type": "implemented",
+      "note": "3 commits, tests/ only"
+    },
+    {
+      "at": "2026-12-14T15:09:33Z",
+      "mr": "MR-016",
+      "actor": "orchestrator",
+      "type": "gates-passed",
+      "note": "760 green, lint, typecheck"
+    },
+    {
+      "at": "2026-12-14T15:10:30Z",
+      "mr": "MR-016",
+      "actor": "sr-engineer",
+      "type": "review",
+      "note": "approved round 1, 1 nit (applying)"
+    },
+    {
+      "at": "2026-12-14T15:11:02Z",
+      "mr": "MR-016",
+      "actor": "engineer",
+      "type": "response",
+      "note": "N1 fixed (375c185)"
+    },
+    {
+      "at": "2026-12-14T15:11:02Z",
+      "mr": "MR-016",
+      "actor": "orchestrator",
+      "type": "approved",
+      "note": "awaiting user merge decision"
+    },
+    {
+      "at": "2026-12-14T15:12:50Z",
+      "mr": "MR-016",
+      "actor": "user",
+      "type": "approved",
+      "note": "open PR"
     }
   ]
 };

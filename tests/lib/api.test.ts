@@ -12,6 +12,11 @@ import type { Conversion, ParsedLink } from '../../src/lib/types'
 import {
   APPLE_ALBUM,
   APPLE_TRACK,
+  APPLE_TRACK_APP_SEARCH,
+  APPLE_TRACK_ART,
+  APPLE_TRACK_ARTIST,
+  APPLE_TRACK_SEARCHES,
+  APPLE_TRACK_TITLE,
   NOTHING_LIKELY,
   REPORTED,
   REPORTED_CANDIDATES,
@@ -19,6 +24,9 @@ import {
   REPORTED_TITLE,
   SPOTIFY_SHORT,
   SPOTIFY_TRACK,
+  SPOTIFY_TRACK_CANDIDATES,
+  SPOTIFY_TRACK_THUMB,
+  SPOTIFY_TRACK_TITLE,
   UNIQUE,
   UNIQUE_CANDIDATES,
   UNIQUE_TITLE,
@@ -52,26 +60,15 @@ const ITUNES_URL = 'https://itunes.apple.com/search?term=queen&entity=song'
 // What the Spotify track link converts to, with the track oEmbed and the songs
 // search: Queen and The Petersens both match, so no artist is picked.
 const SPOTIFY_TRACK_CONVERSION: Conversion = {
-  title: 'Bohemian Rhapsody - Remastered 2011',
+  title: SPOTIFY_TRACK_TITLE,
   artist: '',
-  art: 'https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02ce4f1737bc8a646c8c4bd25a',
+  art: SPOTIFY_TRACK_THUMB,
   links: {
     apple: 'https://music.apple.com/us/search?term=Bohemian%20Rhapsody%20-%20Remastered%202011',
     spotify: SPOTIFY_TRACK.link,
     ytm: 'https://music.youtube.com/search?q=Bohemian%20Rhapsody%20-%20Remastered%202011',
   },
-  candidates: [
-    {
-      artist: 'Queen',
-      title: 'Bohemian Rhapsody',
-      url: 'https://music.apple.com/us/album/bohemian-rhapsody/1440806041?i=1440806768',
-    },
-    {
-      artist: 'The Petersens',
-      title: 'Bohemian Rhapsody',
-      url: 'https://music.apple.com/us/album/bohemian-rhapsody/1564530719?i=1564530724',
-    },
-  ],
+  candidates: SPOTIFY_TRACK_CANDIDATES,
   exact: { apple: false, spotify: true, ytm: false },
   likely: NOTHING_LIKELY,
 }
@@ -154,7 +151,7 @@ describe('lookupLink', () => {
     })
 
     it('make one iTunes album lookup and no fetch for an Apple album link', async () => {
-      const { fetchMock, loads } = mockAppleCase({ data: fixture('itunes-lookup-album.json') })
+      const { fetchMock, loads } = mockAppleCase({ itunes: { data: fixture('itunes-lookup-album.json') } })
       await lookupLink(APPLE_ALBUM)
       expect(fetchedUrls(fetchMock)).toEqual([])
       expect(loads.map((l) => l.src.startsWith(itunesLookupUrl(APPLE_ALBUM)))).toEqual([true])
@@ -166,23 +163,19 @@ describe('lookupLink', () => {
       expect(await lookupLink(APPLE_TRACK)).toEqual({
         parsed: APPLE_TRACK,
         conversion: {
-          title: 'Bohemian Rhapsody',
-          artist: 'Queen',
-          art: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/27/0d/0e/270d0e2b/source/300x300bb.jpg',
-          links: {
-            apple: 'https://music.apple.com/us/album/bohemian-rhapsody/1440806041?i=1440806768',
-            spotify: 'https://open.spotify.com/search/Bohemian%20Rhapsody%20Queen',
-            ytm: 'https://music.youtube.com/search?q=Bohemian%20Rhapsody%20Queen',
-          },
+          title: APPLE_TRACK_TITLE,
+          artist: APPLE_TRACK_ARTIST,
+          art: APPLE_TRACK_ART,
+          links: { apple: APPLE_TRACK.link, ...APPLE_TRACK_SEARCHES },
           exact: { apple: true, spotify: false, ytm: false },
           likely: NOTHING_LIKELY,
-          spotifyAppSearch: 'spotify:search:Bohemian%20Rhapsody%20Queen',
+          spotifyAppSearch: APPLE_TRACK_APP_SEARCH,
         },
       })
     })
 
     it('treat a failed iTunes JSONP load as no results and use the slug as the title', async () => {
-      mockAppleCase('error')
+      mockAppleCase({ itunes: 'error' })
       const { conversion } = await lookupLink(APPLE_TRACK)
       expect(conversion).toEqual(withSearchFallbacks(fromItunesLookup(null, APPLE_TRACK)))
       expect(conversion?.title).toBe('Bohemian Rhapsody')
@@ -191,7 +184,7 @@ describe('lookupLink', () => {
 
     it('treat an iTunes JSONP timeout as no results', async () => {
       vi.useFakeTimers()
-      mockAppleCase('hang')
+      mockAppleCase({ itunes: 'hang' })
       const result = lookupLink(APPLE_TRACK)
       await vi.advanceTimersByTimeAsync(JSONP_TIMEOUT)
       const { conversion } = await result
@@ -199,7 +192,7 @@ describe('lookupLink', () => {
     })
 
     it('use the slug as the title and a blank artist when iTunes returns no results', async () => {
-      mockAppleCase({ data: fixture('itunes-lookup-empty.json') })
+      mockAppleCase({ itunes: { data: fixture('itunes-lookup-empty.json') } })
       const { conversion } = await lookupLink(APPLE_TRACK)
       expect(conversion?.title).toBe('Bohemian Rhapsody')
       expect(conversion?.artist).toBe('')
@@ -208,7 +201,7 @@ describe('lookupLink', () => {
     })
 
     it('make no further request after a failed iTunes load', async () => {
-      const { fetchMock, loads } = mockAppleCase('error')
+      const { fetchMock, loads } = mockAppleCase({ itunes: 'error' })
       await lookupLink(APPLE_TRACK)
       expect(fetchedUrls(fetchMock)).toEqual([])
       expect(loads).toHaveLength(1)
@@ -216,7 +209,7 @@ describe('lookupLink', () => {
 
     it('return a null conversion when there is no title from iTunes or the slug', async () => {
       const noSlug: ParsedLink = { ...APPLE_TRACK, slug: '' }
-      mockAppleCase({ data: fixture('itunes-lookup-empty.json') })
+      mockAppleCase({ itunes: { data: fixture('itunes-lookup-empty.json') } })
       const { conversion } = await lookupLink(noSlug)
       expect(conversion).toBeNull()
     })
@@ -232,7 +225,7 @@ describe('lookupLink', () => {
     it('search iTunes over JSONP for the oEmbed title', async () => {
       const { loads } = mockSpotifyCase()
       await lookupLink(SPOTIFY_TRACK)
-      const expected = itunesSearchUrl('Bohemian Rhapsody - Remastered 2011', 'track')
+      const expected = itunesSearchUrl(SPOTIFY_TRACK_TITLE, 'track')
       expect(loads.map((l) => l.src.startsWith(expected))).toEqual([true])
     })
 
@@ -246,7 +239,7 @@ describe('lookupLink', () => {
     })
 
     it('treat a failed iTunes JSONP load as no results', async () => {
-      mockSpotifyCase(SPOTIFY_TRACK.link, undefined, 'error')
+      mockSpotifyCase({ itunes: 'error' })
       const { conversion } = await lookupLink(SPOTIFY_TRACK)
       expect(conversion).toEqual(
         withSearchFallbacks(fromSpotifyOembed(fixture('spotify-oembed-track.json'), null, SPOTIFY_TRACK)),
@@ -255,7 +248,7 @@ describe('lookupLink', () => {
     })
 
     it('return a null conversion when the oEmbed request fails', async () => {
-      mockSpotifyCase(SPOTIFY_TRACK.link, failsToFetch)
+      mockSpotifyCase({ oembed: failsToFetch })
       const { conversion } = await lookupLink(SPOTIFY_TRACK)
       expect(conversion).toBeNull()
     })
@@ -263,14 +256,14 @@ describe('lookupLink', () => {
     it.each([404, 429, 500])(
       'return a null conversion when oEmbed answers %i',
       async (status) => {
-        mockSpotifyCase(SPOTIFY_TRACK.link, answerJson({}, status))
+        mockSpotifyCase({ oembed: answerJson({}, status) })
         const { conversion } = await lookupLink(SPOTIFY_TRACK)
         expect(conversion).toBeNull()
       },
     )
 
     it('make exactly one request and no iTunes request when the oEmbed request fails', async () => {
-      const { fetchMock, loads } = mockSpotifyCase(SPOTIFY_TRACK.link, failsToFetch)
+      const { fetchMock, loads } = mockSpotifyCase({ oembed: failsToFetch })
       await lookupLink(SPOTIFY_TRACK)
       expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(SPOTIFY_TRACK.link)])
       expect(loads).toHaveLength(0)
@@ -279,7 +272,7 @@ describe('lookupLink', () => {
     it.each([404, 429, 500])(
       'make exactly one request and no iTunes request when oEmbed answers %i',
       async (status) => {
-        const { fetchMock, loads } = mockSpotifyCase(SPOTIFY_TRACK.link, answerJson({}, status))
+        const { fetchMock, loads } = mockSpotifyCase({ oembed: answerJson({}, status) })
         await lookupLink(SPOTIFY_TRACK)
         expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(SPOTIFY_TRACK.link)])
         expect(loads).toHaveLength(0)
@@ -287,7 +280,7 @@ describe('lookupLink', () => {
     )
 
     it('return the parsed link they were given when the oEmbed request fails', async () => {
-      mockSpotifyCase(SPOTIFY_TRACK.link, failsToFetch)
+      mockSpotifyCase({ oembed: failsToFetch })
       const { parsed } = await lookupLink(SPOTIFY_TRACK)
       expect(parsed).toEqual(SPOTIFY_TRACK)
     })
@@ -297,10 +290,9 @@ describe('lookupLink', () => {
     it.each(['', '   '])(
       'return a null conversion after one request and no iTunes search when the oEmbed title is %j',
       async (title) => {
-        const { fetchMock, loads } = mockSpotifyCase(
-          SPOTIFY_TRACK.link,
-          answerJson({ ...fixture<object>('spotify-oembed-track.json'), title }),
-        )
+        const { fetchMock, loads } = mockSpotifyCase({
+          oembed: answerJson({ ...fixture<object>('spotify-oembed-track.json'), title }),
+        })
         const { conversion } = await lookupLink(SPOTIFY_TRACK)
         expect(conversion).toBeNull()
         expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(SPOTIFY_TRACK.link)])
@@ -311,7 +303,7 @@ describe('lookupLink', () => {
     it('return a null conversion and no iTunes search when the oEmbed has no title', async () => {
       const untitled = fixture<Record<string, unknown>>('spotify-oembed-track.json')
       delete untitled.title
-      const { loads } = mockSpotifyCase(SPOTIFY_TRACK.link, answerJson(untitled))
+      const { loads } = mockSpotifyCase({ oembed: answerJson(untitled) })
       const { conversion } = await lookupLink(SPOTIFY_TRACK)
       expect(conversion).toBeNull()
       expect(loads).toHaveLength(0)
@@ -351,13 +343,13 @@ describe('lookupLink', () => {
 
   describe('Spotify short links', () => {
     it('fetch only the oEmbed for the short link, once', async () => {
-      const { fetchMock } = mockSpotifyCase(SPOTIFY_SHORT.link)
+      const { fetchMock } = mockSpotifyCase({ link: SPOTIFY_SHORT.link })
       await lookupLink(SPOTIFY_SHORT)
       expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(SPOTIFY_SHORT.link)])
     })
 
     it('return the parsed link resolved from the oEmbed player URL and its conversion, with the canonical link as the exact Spotify link', async () => {
-      mockSpotifyCase(SPOTIFY_SHORT.link)
+      mockSpotifyCase({ link: SPOTIFY_SHORT.link })
       expect(await lookupLink(SPOTIFY_SHORT)).toEqual({
         parsed: SPOTIFY_TRACK,
         conversion: SPOTIFY_TRACK_CONVERSION,
@@ -365,17 +357,20 @@ describe('lookupLink', () => {
     })
 
     it('search iTunes albums when the short link resolves to an album', async () => {
-      const { loads } = mockSpotifyCase(SPOTIFY_SHORT.link, answerJson(fixture('spotify-oembed-album.json')))
+      const { loads } = mockSpotifyCase({
+        link: SPOTIFY_SHORT.link,
+        oembed: answerJson(fixture('spotify-oembed-album.json')),
+      })
       await lookupLink(SPOTIFY_SHORT)
       const expected = itunesSearchUrl('A Night At The Opera (2011 Remaster)', 'album')
       expect(loads.map((l) => l.src.startsWith(expected))).toEqual([true])
     })
 
     it('return a null conversion and the unresolved link when oEmbed has no player', async () => {
-      const { fetchMock, loads } = mockSpotifyCase(
-        SPOTIFY_SHORT.link,
-        answerJson(fixture('spotify-oembed-no-player.json')),
-      )
+      const { fetchMock, loads } = mockSpotifyCase({
+        link: SPOTIFY_SHORT.link,
+        oembed: answerJson(fixture('spotify-oembed-no-player.json')),
+      })
       const { conversion, parsed } = await lookupLink(SPOTIFY_SHORT)
       expect(conversion).toBeNull()
       expect(parsed).toEqual(SPOTIFY_SHORT)
@@ -384,7 +379,7 @@ describe('lookupLink', () => {
     })
 
     it('return a null conversion and the unresolved link when the oEmbed request fails', async () => {
-      const { fetchMock, loads } = mockSpotifyCase(SPOTIFY_SHORT.link, failsToFetch)
+      const { fetchMock, loads } = mockSpotifyCase({ link: SPOTIFY_SHORT.link, oembed: failsToFetch })
       const { conversion, parsed } = await lookupLink(SPOTIFY_SHORT)
       expect(conversion).toBeNull()
       expect(parsed).toEqual(SPOTIFY_SHORT)
@@ -437,7 +432,7 @@ describe('lookupLink', () => {
     })
 
     it('offers no candidates and still a title-only Apple search when iTunes finds nothing', async () => {
-      mockReportedCase({ data: fixture('itunes-search-empty.json') })
+      mockReportedCase({ itunes: { data: fixture('itunes-search-empty.json') } })
       const { conversion } = await lookupLink(REPORTED)
       expect(conversion?.title).toBe(REPORTED_TITLE)
       expect(conversion?.artist).toBe('')
@@ -447,7 +442,7 @@ describe('lookupLink', () => {
     })
 
     it('offers no candidates and still a title-only Apple search when the iTunes JSONP load fails', async () => {
-      mockReportedCase('error')
+      mockReportedCase({ itunes: 'error' })
       const { conversion } = await lookupLink(REPORTED)
       expect(conversion?.title).toBe(REPORTED_TITLE)
       expect(conversion?.artist).toBe('')
@@ -458,7 +453,7 @@ describe('lookupLink', () => {
 
     it('offers no candidates and still a title-only Apple search when the iTunes JSONP load times out', async () => {
       vi.useFakeTimers()
-      const { fetchMock, loads } = mockReportedCase('hang')
+      const { fetchMock, loads } = mockReportedCase({ itunes: 'hang' })
       const result = lookupLink(REPORTED)
       await vi.advanceTimersByTimeAsync(JSONP_TIMEOUT)
       const { conversion } = await result
@@ -471,14 +466,14 @@ describe('lookupLink', () => {
     })
 
     it('makes no further request after a failed iTunes load', async () => {
-      const { fetchMock, loads } = mockReportedCase('error')
+      const { fetchMock, loads } = mockReportedCase({ itunes: 'error' })
       await lookupLink(REPORTED)
       expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(REPORTED.link)])
       expect(loads).toHaveLength(1)
     })
 
     it('returns a null conversion after exactly one request when the oEmbed request fails', async () => {
-      const { fetchMock, loads } = mockSpotifyCase(REPORTED.link, failsToFetch)
+      const { fetchMock, loads } = mockSpotifyCase({ link: REPORTED.link, oembed: failsToFetch })
       const { conversion } = await lookupLink(REPORTED)
       expect(conversion).toBeNull()
       expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(REPORTED.link)])

@@ -10,11 +10,17 @@ import {
 import {
   APPLE_ALBUM,
   APPLE_TRACK,
+  APPLE_TRACK_ART,
+  APPLE_TRACK_ARTIST,
+  APPLE_TRACK_TITLE,
   REPORTED,
   REPORTED_CANDIDATES,
   REPORTED_THUMB,
   SPOTIFY_ALBUM,
   SPOTIFY_TRACK,
+  SPOTIFY_TRACK_CANDIDATES,
+  SPOTIFY_TRACK_THUMB,
+  SPOTIFY_TRACK_TITLE,
   UNIQUE,
   UNIQUE_CANDIDATES,
 } from '../support/cases'
@@ -22,10 +28,6 @@ import { fixture } from '../support/fixtures'
 
 const ARTWORK_100 =
   'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/27/0d/0e/270d0e2b/source/100x100bb.jpg'
-const ARTWORK_300 =
-  'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/27/0d/0e/270d0e2b/source/300x300bb.jpg'
-const OEMBED_THUMB =
-  'https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02ce4f1737bc8a646c8c4bd25a'
 
 describe('itunesLookupUrl', () => {
   it('looks up a track by id with entity=song in the US store', () => {
@@ -46,9 +48,9 @@ describe('itunesLookupUrl', () => {
 describe('fromItunesLookup', () => {
   it('maps the track name, artist and upsized artwork, and keeps the Apple link', () => {
     expect(fromItunesLookup(fixture('itunes-lookup-song.json'), APPLE_TRACK)).toEqual({
-      title: 'Bohemian Rhapsody',
-      artist: 'Queen',
-      art: ARTWORK_300,
+      title: APPLE_TRACK_TITLE,
+      artist: APPLE_TRACK_ARTIST,
+      art: APPLE_TRACK_ART,
       links: { apple: APPLE_TRACK.link },
     })
   })
@@ -61,7 +63,7 @@ describe('fromItunesLookup', () => {
   it('upsizes the artwork from 100x100 to 300x300', () => {
     const lookup = fromItunesLookup(fixture('itunes-lookup-song.json'), APPLE_TRACK)
     expect(lookup.art).not.toBe(ARTWORK_100)
-    expect(lookup.art).toBe(ARTWORK_300)
+    expect(lookup.art).toBe(APPLE_TRACK_ART)
   })
 
   it('falls back to the collection name when there is no track name', () => {
@@ -122,9 +124,9 @@ describe('resolveSpotifyShortLink', () => {
 
 describe('itunesSearchUrl', () => {
   it('searches songs by title, limited to 5 results in the US store', () => {
-    const url = new URL(itunesSearchUrl('Bohemian Rhapsody - Remastered 2011', 'track'))
+    const url = new URL(itunesSearchUrl(SPOTIFY_TRACK_TITLE, 'track'))
     expect(url.origin + url.pathname).toBe('https://itunes.apple.com/search')
-    expect(url.searchParams.get('term')).toBe('Bohemian Rhapsody - Remastered 2011')
+    expect(url.searchParams.get('term')).toBe(SPOTIFY_TRACK_TITLE)
     expect(url.searchParams.get('entity')).toBe('song')
     expect(url.searchParams.get('limit')).toBe('5')
     expect(url.searchParams.get('country')).toBe('us')
@@ -287,8 +289,8 @@ describe('fromSpotifyOembed', () => {
       fixture('itunes-search-empty.json'),
       SPOTIFY_TRACK,
     )
-    expect(lookup.title).toBe('Bohemian Rhapsody - Remastered 2011')
-    expect(lookup.art).toBe(OEMBED_THUMB)
+    expect(lookup.title).toBe(SPOTIFY_TRACK_TITLE)
+    expect(lookup.art).toBe(SPOTIFY_TRACK_THUMB)
     expect(lookup.artist).toBe('')
     expect(lookup.links).toEqual({ spotify: SPOTIFY_TRACK.link })
     expect(lookup.candidates ?? []).toEqual([])
@@ -406,18 +408,7 @@ describe('fromSpotifyOembed', () => {
         fixture('itunes-search-songs.json'),
         SPOTIFY_TRACK,
       )
-      expect(lookup.candidates).toEqual([
-        {
-          artist: 'Queen',
-          title: 'Bohemian Rhapsody',
-          url: 'https://music.apple.com/us/album/bohemian-rhapsody/1440806041?i=1440806768',
-        },
-        {
-          artist: 'The Petersens',
-          title: 'Bohemian Rhapsody',
-          url: 'https://music.apple.com/us/album/bohemian-rhapsody/1564530719?i=1564530724',
-        },
-      ])
+      expect(lookup.candidates).toEqual(SPOTIFY_TRACK_CANDIDATES)
     })
 
     it('picks Queen when its only matching result comes after its "(Live Aid)" result', () => {

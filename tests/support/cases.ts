@@ -36,6 +36,36 @@ export const APPLE_ALBUM: ParsedLink = {
   link: 'https://music.apple.com/us/album/a-night-at-the-opera-2011-remaster/1440806041',
 }
 
+// What the Spotify track looks up to, from spotify-oembed-track.json and
+// itunes-search-songs.json: Queen and The Petersens both match its title.
+export const SPOTIFY_TRACK_TITLE = 'Bohemian Rhapsody - Remastered 2011'
+export const SPOTIFY_TRACK_THUMB =
+  'https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02ce4f1737bc8a646c8c4bd25a'
+export const SPOTIFY_TRACK_CANDIDATES: ArtistCandidate[] = [
+  {
+    artist: 'Queen',
+    title: 'Bohemian Rhapsody',
+    url: APPLE_TRACK.link,
+  },
+  {
+    artist: 'The Petersens',
+    title: 'Bohemian Rhapsody',
+    url: 'https://music.apple.com/us/album/bohemian-rhapsody/1564530719?i=1564530724',
+  },
+]
+
+// What the Apple track looks up to, from itunes-lookup-song.json, and the
+// "title artist" searches built from it.
+export const APPLE_TRACK_TITLE = 'Bohemian Rhapsody'
+export const APPLE_TRACK_ARTIST = 'Queen'
+export const APPLE_TRACK_ART =
+  'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/27/0d/0e/270d0e2b/source/300x300bb.jpg'
+export const APPLE_TRACK_SEARCHES = {
+  spotify: 'https://open.spotify.com/search/Bohemian%20Rhapsody%20Queen',
+  ytm: 'https://music.youtube.com/search?q=Bohemian%20Rhapsody%20Queen',
+}
+export const APPLE_TRACK_APP_SEARCH = 'spotify:search:Bohemian%20Rhapsody%20Queen'
+
 // The reported case (PLAN-002 AC5–AC7): oEmbed has no artist, and the iTunes
 // title search returns several artists. From spotify-oembed-aint-gettin-high.json
 // and itunes-search-aint-gettin-high.json.
@@ -122,7 +152,9 @@ export const expectedShareText = (
 // fetch fails the test (see mockFetchOnly).
 
 // An Apple link: no fetch at all, and the iTunes lookup answers as `itunes` says.
-export function mockAppleCase(itunes: JsonpOutcome = { data: fixture('itunes-lookup-song.json') }) {
+export function mockAppleCase({
+  itunes = { data: fixture('itunes-lookup-song.json') },
+}: { itunes?: JsonpOutcome } = {}) {
   const fetchMock = mockFetchOnly({})
   const loads = mockJsonp(() => itunes)
   return { fetchMock, loads }
@@ -135,22 +167,22 @@ export const answerItunesSearchByEntity = (src: string): JsonpOutcome => ({
 })
 
 // A Spotify link: oEmbed answers `link` as `oembed` says, and iTunes search
-// answers as `itunes` says (by default, by entity).
-export function mockSpotifyCase(
-  link: string = SPOTIFY_TRACK.link,
-  oembed: FetchAnswer = answerJson(fixture('spotify-oembed-track.json')),
-  itunes: JsonpOutcome | ((src: string) => JsonpOutcome) = answerItunesSearchByEntity,
-) {
+// answers as `itunes` says (when not given, by entity).
+export function mockSpotifyCase({
+  link = SPOTIFY_TRACK.link,
+  oembed = answerJson(fixture('spotify-oembed-track.json')),
+  itunes,
+}: { link?: string; oembed?: FetchAnswer; itunes?: JsonpOutcome } = {}) {
   const fetchMock = mockFetchOnly({ [spotifyOembedUrl(link)]: oembed })
-  const loads = mockJsonp(typeof itunes === 'function' ? itunes : () => itunes)
+  const loads = mockJsonp(itunes === undefined ? answerItunesSearchByEntity : () => itunes)
   return { fetchMock, loads }
 }
 
 // The reported link: oEmbed answers with the reported response, and iTunes
 // search answers as `itunes` says.
-export function mockReportedCase(
-  itunes: JsonpOutcome = { data: fixture('itunes-search-aint-gettin-high.json') },
-) {
+export function mockReportedCase({
+  itunes = { data: fixture('itunes-search-aint-gettin-high.json') },
+}: { itunes?: JsonpOutcome } = {}) {
   const fetchMock = mockFetchOnly({
     [spotifyOembedUrl(REPORTED.link)]: answerJson(fixture('spotify-oembed-aint-gettin-high.json')),
   })
