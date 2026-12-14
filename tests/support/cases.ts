@@ -45,7 +45,7 @@ export const SPOTIFY_TRACK_CANDIDATES: ArtistCandidate[] = [
   {
     artist: 'Queen',
     title: 'Bohemian Rhapsody',
-    url: 'https://music.apple.com/us/album/bohemian-rhapsody/1440806041?i=1440806768',
+    url: APPLE_TRACK.link,
   },
   {
     artist: 'The Petersens',
