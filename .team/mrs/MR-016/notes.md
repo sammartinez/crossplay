@@ -1,0 +1,11 @@
+# MR-016 notes
+
+Test-only refactor of `tests/support/cases.ts` and its callers. No change to `src/`, fixtures, package files or the repo-level checks. Tests: 760/760 before and after; lint and typecheck clean.
+
+1. **Case helper shape** (ebb7d42). `mockAppleCase`, `mockSpotifyCase` and `mockReportedCase` now take one options object (`{ itunes? }`, `{ link?, oembed?, itunes? }`, `{ itunes? }`), and `itunes` is `JsonpOutcome` in all three. `mockSpotifyCase` still answers iTunes by entity when `itunes` is not given, so the branch is now on `undefined`, not on `typeof`. `mockUniqueCase` takes no options, as before; adding an unused one would be dead code. Callers that passed the default `SPOTIFY_TRACK.link` now omit it; `api.test.ts`'s `mockSpotifyCase(SPOTIFY_TRACK.link, undefined, 'error')` is now `mockSpotifyCase({ itunes: 'error' })`.
+2. **Shared result data** (19d2870). Added these literals to `cases.ts`: `SPOTIFY_TRACK_TITLE`, `SPOTIFY_TRACK_THUMB`, `SPOTIFY_TRACK_CANDIDATES` (Queen, The Petersens), `APPLE_TRACK_ART`, `APPLE_TRACK_SEARCHES` (`spotify`, `ytm`) and `APPLE_TRACK_APP_SEARCH`. I also added `APPLE_TRACK_TITLE` and `APPLE_TRACK_ARTIST`. The task did not list them, but `App.test.tsx`, `api.test.ts` and `lookup.test.ts` each wrote them out. All four files now use these values. `SPOTIFY_TRACK_CONVERSION` stays local to `api.test.ts` because it is its only user; it is now built from the shared values. Its title-search URLs are only in that file, so they stay there. `lookup.test.ts`'s `ARTWORK_100` is also only in that file and stays.
+3. **`APPLE_TRACK.link`** (d3b485f). Now used for `links.apple` in the Apple-track whole-result `toEqual` in `api.test.ts` and in `share.test.ts`. The expected share-text literal in `share.test.ts` is still written out in full.
+
+Not changed: `links.test.ts` and `parse.test.ts` still write out "Bohemian Rhapsody Queen" search URLs and Apple links. In those files the values are inputs to, or outputs of, pure builders and parsers, so they are not copies of the looked-up result.
+
+Line count of .ts/.tsx under tests/: 5109 before, 5129 after (+20). The increase comes from the options-object calls that now wrap over several lines and the longer import lists. The duplicated values are now defined once.

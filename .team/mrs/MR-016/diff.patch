@@ -1,0 +1,802 @@
+diff --git a/tests/App.test.tsx b/tests/App.test.tsx
+index 0579b35..7d838ce 100644
+--- a/tests/App.test.tsx
++++ b/tests/App.test.tsx
+@@ -5,6 +5,11 @@ import App from '../src/App'
+ import { spotifyOembedUrl } from '../src/lib/lookup'
+ import {
+   APPLE_TRACK,
++  APPLE_TRACK_APP_SEARCH,
++  APPLE_TRACK_ART,
++  APPLE_TRACK_ARTIST,
++  APPLE_TRACK_SEARCHES,
++  APPLE_TRACK_TITLE,
+   INVALID_LINK_MESSAGE,
+   LOOKING_UP_MESSAGE,
+   NOT_FOUND_MESSAGE,
+@@ -14,6 +19,7 @@ import {
+   REPORTED_TITLE,
+   SPOTIFY_TRACK,
+   SPOTIFY_TRACK_RAW,
++  SPOTIFY_TRACK_TITLE,
+   UNIQUE,
+   UNIQUE_CANDIDATES,
+   UNIQUE_TITLE,
+@@ -46,20 +52,12 @@ const APP_LINK_NAME = 'Search in Spotify app'
+ 
+ const NOT_A_MUSIC_LINK = 'https://example.com/track/123'
+ 
+-// From spotify-oembed-track.json
+-const SPOTIFY_TITLE = 'Bohemian Rhapsody - Remastered 2011'
+-
+-// An Apple song link, from itunes-lookup-song.json.
+-const APPLE_TITLE = 'Bohemian Rhapsody'
+-const APPLE_ARTIST = 'Queen'
+-const APPLE_ART =
+-  'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/27/0d/0e/270d0e2b/source/300x300bb.jpg'
++// The Apple song link's platform links, by link name.
+ const APPLE_LINKS = {
+   'Apple Music': APPLE_TRACK.link,
+-  Spotify: 'https://open.spotify.com/search/Bohemian%20Rhapsody%20Queen',
+-  'YouTube Music': 'https://music.youtube.com/search?q=Bohemian%20Rhapsody%20Queen',
++  Spotify: APPLE_TRACK_SEARCHES.spotify,
++  'YouTube Music': APPLE_TRACK_SEARCHES.ytm,
+ }
+-const APPLE_APP_SEARCH = 'spotify:search:Bohemian%20Rhapsody%20Queen'
+ 
+ // The reported case (PLAN-002 AC5–AC7).
+ const TITLE_SEARCH = {
+@@ -111,10 +109,12 @@ async function waitForIdle() {
+ // The Spotify track's oEmbed request waits until the test resolves it.
+ function pendingFetch() {
+   const pending: Deferred<Response>[] = []
+-  const { fetchMock } = mockSpotifyCase(SPOTIFY_TRACK.link, () => {
+-    const d = deferred<Response>()
+-    pending.push(d)
+-    return d.promise
++  const { fetchMock } = mockSpotifyCase({
++    oembed: () => {
++      const d = deferred<Response>()
++      pending.push(d)
++      return d.promise
++    },
+   })
+   const resolveAll = (body: unknown) =>
+     act(async () => pending.forEach((d) => d.resolve(jsonResponse(body))))
+@@ -195,7 +195,7 @@ describe('App', () => {
+       fireEvent.paste(input())
+       fireEvent.change(input(), { target: { value: SPOTIFY_TRACK_RAW } })
+       await waitForResult()
+-      expect(screen.getByText(SPOTIFY_TITLE)).toBeInTheDocument()
++      expect(screen.getByText(SPOTIFY_TRACK_TITLE)).toBeInTheDocument()
+     })
+   })
+ 
+@@ -248,8 +248,8 @@ describe('App', () => {
+       render(<App />)
+       submit(APPLE_TRACK.link)
+       await waitForResult()
+-      expect(screen.getByText(APPLE_TITLE)).toBeInTheDocument()
+-      expect(screen.getByText(APPLE_ARTIST)).toBeInTheDocument()
++      expect(screen.getByText(APPLE_TRACK_TITLE)).toBeInTheDocument()
++      expect(screen.getByText(APPLE_TRACK_ARTIST)).toBeInTheDocument()
+     })
+ 
+     it('shows the artwork when there is one', async () => {
+@@ -257,12 +257,12 @@ describe('App', () => {
+       render(<App />)
+       submit(APPLE_TRACK.link)
+       await waitForResult()
+-      expect(artwork()).toHaveAttribute('src', APPLE_ART)
++      expect(artwork()).toHaveAttribute('src', APPLE_TRACK_ART)
+       expect(artwork()).toBeVisible()
+     })
+ 
+     it('hides the artwork when there is none', async () => {
+-      mockAppleCase({ data: fixture('itunes-lookup-empty.json') })
++      mockAppleCase({ itunes: { data: fixture('itunes-lookup-empty.json') } })
+       render(<App />)
+       submit(APPLE_TRACK.link)
+       await waitForResult()
+@@ -326,7 +326,7 @@ describe('App', () => {
+       render(<App />)
+       submit(APPLE_TRACK.link)
+       await waitForResult()
+-      expect(platformLink(APP_LINK_NAME)).toHaveAttribute('href', APPLE_APP_SEARCH)
++      expect(platformLink(APP_LINK_NAME)).toHaveAttribute('href', APPLE_TRACK_APP_SEARCH)
+     })
+ 
+     it('shows no artist picker', async () => {
+@@ -338,12 +338,12 @@ describe('App', () => {
+     })
+ 
+     it('uses the slug as the title and a blank artist when the iTunes lookup fails', async () => {
+-      mockAppleCase('error')
++      mockAppleCase({ itunes: 'error' })
+       render(<App />)
+       submit(APPLE_TRACK.link)
+       await waitForResult()
+-      expect(screen.getByText(APPLE_TITLE)).toBeInTheDocument()
+-      expect(screen.queryByText(APPLE_ARTIST)).not.toBeInTheDocument()
++      expect(screen.getByText(APPLE_TRACK_TITLE)).toBeInTheDocument()
++      expect(screen.queryByText(APPLE_TRACK_ARTIST)).not.toBeInTheDocument()
+       expect(within(row('Apple Music')).getByText('EXACT')).toBeInTheDocument()
+       expect(within(row('Spotify')).getByText('SEARCH')).toBeInTheDocument()
+       expect(within(row('YouTube Music')).getByText('SEARCH')).toBeInTheDocument()
+@@ -368,7 +368,7 @@ describe('App', () => {
+     ] as [string, FetchAnswer][])(
+       'shows the not-found message with the error style when oEmbed %s',
+       async (_, oembed) => {
+-        const { fetchMock, loads } = mockSpotifyCase(SPOTIFY_TRACK.link, oembed)
++        const { fetchMock, loads } = mockSpotifyCase({ oembed })
+         render(<App />)
+         submit(SPOTIFY_TRACK_RAW)
+         await waitFor(() => expect(status()).toHaveTextContent(NOT_FOUND_MESSAGE))
+@@ -388,7 +388,7 @@ describe('App', () => {
+       submit(NOT_A_MUSIC_LINK)
+       expect(status()).toHaveClass('err')
+       expect(queryPlatformLink('Apple Music')).not.toBeInTheDocument()
+-      expect(screen.queryByText(APPLE_TITLE)).not.toBeInTheDocument()
++      expect(screen.queryByText(APPLE_TRACK_TITLE)).not.toBeInTheDocument()
+     })
+ 
+     it('drops the error style once a new lookup starts', () => {
+@@ -415,7 +415,7 @@ describe('App', () => {
+       render(<App />)
+       await waitForResult()
+       expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(SPOTIFY_TRACK.link)])
+-      expect(screen.getByText(SPOTIFY_TITLE)).toBeInTheDocument()
++      expect(screen.getByText(SPOTIFY_TRACK_TITLE)).toBeInTheDocument()
+     })
+ 
+     it('converts an Apple link automatically with one iTunes lookup and no fetch', async () => {
+@@ -423,7 +423,7 @@ describe('App', () => {
+       openWithShareParam(APPLE_TRACK.link)
+       render(<App />)
+       await waitForResult()
+-      expect(screen.getByText(APPLE_TITLE)).toBeInTheDocument()
++      expect(screen.getByText(APPLE_TRACK_TITLE)).toBeInTheDocument()
+       expect(fetchMock).not.toHaveBeenCalled()
+       expect(loads).toHaveLength(1)
+     })
+@@ -625,7 +625,7 @@ describe('App', () => {
+     })
+ 
+     it('shows no picker when the iTunes search finds nothing', async () => {
+-      mockReportedCase({ data: fixture('itunes-search-empty.json') })
++      mockReportedCase({ itunes: { data: fixture('itunes-search-empty.json') } })
+       render(<App />)
+       submit(REPORTED.link)
+       await waitForResult()
+@@ -640,7 +640,7 @@ describe('App', () => {
+     })
+ 
+     it('shows no picker when the iTunes search fails to load', async () => {
+-      mockReportedCase('error')
++      mockReportedCase({ itunes: 'error' })
+       render(<App />)
+       submit(REPORTED.link)
+       await waitForResult()
+@@ -818,7 +818,7 @@ describe('App', () => {
+       fireEvent.click(screen.getByRole('button', { name: 'Copy share text' }))
+       await waitFor(() =>
+         expect(writeText).toHaveBeenCalledWith(
+-          expectedShareText(`${APPLE_TITLE} — ${APPLE_ARTIST}`, {
++          expectedShareText(`${APPLE_TRACK_TITLE} — ${APPLE_TRACK_ARTIST}`, {
+             apple: APPLE_LINKS['Apple Music'],
+             spotify: APPLE_LINKS.Spotify,
+             ytm: APPLE_LINKS['YouTube Music'],
+diff --git a/tests/hooks/useConversion.test.ts b/tests/hooks/useConversion.test.ts
+index 0f760a5..f2fd0c1 100644
+--- a/tests/hooks/useConversion.test.ts
++++ b/tests/hooks/useConversion.test.ts
+@@ -104,7 +104,7 @@ describe('useConversion', () => {
+ 
+   describe('while a lookup is running', () => {
+     it('is busy with the looking-up message and no error', () => {
+-      mockSpotifyCase(SPOTIFY_TRACK.link, () => deferred<Response>().promise)
++      mockSpotifyCase({ oembed: () => deferred<Response>().promise })
+       const { result } = renderHook(() => useConversion())
+       act(() => result.current.convert(SPOTIFY_TRACK_RAW))
+       expect(result.current.status).toBe('busy')
+@@ -113,7 +113,7 @@ describe('useConversion', () => {
+     })
+ 
+     it('looks up the canonical link with oEmbed only', () => {
+-      const { fetchMock } = mockSpotifyCase(SPOTIFY_TRACK.link, () => deferred<Response>().promise)
++      const { fetchMock } = mockSpotifyCase({ oembed: () => deferred<Response>().promise })
+       const { result } = renderHook(() => useConversion())
+       act(() => result.current.convert(SPOTIFY_TRACK_RAW))
+       expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(SPOTIFY_TRACK.link)])
+@@ -138,7 +138,7 @@ describe('useConversion', () => {
+     })
+ 
+     it('is done with an Apple link after one iTunes lookup and no fetch', async () => {
+-      const { fetchMock, loads } = mockAppleCase({ data: fixture('itunes-lookup-album.json') })
++      const { fetchMock, loads } = mockAppleCase({ itunes: { data: fixture('itunes-lookup-album.json') } })
+       const { result } = await convertAndSettle(APPLE_ALBUM.link)
+       expect(result.current.status).toBe('done')
+       expect(result.current.conversion?.title).toBe('A Night At The Opera (2011 Remaster)')
+@@ -156,7 +156,7 @@ describe('useConversion', () => {
+     })
+ 
+     it('shares the resolved canonical link for a short link', async () => {
+-      mockSpotifyCase(SPOTIFY_SHORT.link)
++      mockSpotifyCase({ link: SPOTIFY_SHORT.link })
+       const { result } = await convertAndSettle(SPOTIFY_SHORT.link)
+       expect(result.current.status).toBe('done')
+       expect(sharedLink()).toBe(SPOTIFY_TRACK.link)
+@@ -165,7 +165,10 @@ describe('useConversion', () => {
+ 
+   describe('on failure', () => {
+     it('shows the short-link message when a spotify.link URL could not be resolved', async () => {
+-      mockSpotifyCase(SPOTIFY_SHORT.link, answerJson(fixture('spotify-oembed-no-player.json')))
++      mockSpotifyCase({
++        link: SPOTIFY_SHORT.link,
++        oembed: answerJson(fixture('spotify-oembed-no-player.json')),
++      })
+       const { result } = await convertAndSettle(SPOTIFY_SHORT.link)
+       expect(result.current.status).toBe('error')
+       expect(result.current.isError).toBe(true)
+@@ -174,7 +177,7 @@ describe('useConversion', () => {
+     })
+ 
+     it('shows the not-found message when the oEmbed request fails', async () => {
+-      mockSpotifyCase(SPOTIFY_TRACK.link, failsToFetch)
++      mockSpotifyCase({ oembed: failsToFetch })
+       const { result } = await convertAndSettle(SPOTIFY_TRACK_RAW)
+       expect(result.current.status).toBe('error')
+       expect(result.current.isError).toBe(true)
+@@ -183,7 +186,7 @@ describe('useConversion', () => {
+     })
+ 
+     it('shows the not-found message after one request when oEmbed answers non-OK', async () => {
+-      const { fetchMock } = mockSpotifyCase(SPOTIFY_TRACK.link, answerJson({}, 404))
++      const { fetchMock } = mockSpotifyCase({ oembed: answerJson({}, 404) })
+       const { result } = await convertAndSettle(SPOTIFY_TRACK_RAW)
+       expect(result.current.message).toBe(NOT_FOUND_MESSAGE)
+       expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(SPOTIFY_TRACK.link)])
+@@ -191,10 +194,9 @@ describe('useConversion', () => {
+ 
+     // MR-011 N2 / PLAN-004 AC6: a blank oEmbed title is not a result.
+     it('shows the not-found message, with no iTunes search, when the oEmbed title is blank', async () => {
+-      const { fetchMock, loads } = mockSpotifyCase(
+-        SPOTIFY_TRACK.link,
+-        answerJson({ ...fixture<object>('spotify-oembed-track.json'), title: '' }),
+-      )
++      const { fetchMock, loads } = mockSpotifyCase({
++        oembed: answerJson({ ...fixture<object>('spotify-oembed-track.json'), title: '' }),
++      })
+       const { result } = await convertAndSettle(SPOTIFY_TRACK_RAW)
+       expect(result.current.status).toBe('error')
+       expect(result.current.isError).toBe(true)
+@@ -205,7 +207,7 @@ describe('useConversion', () => {
+     })
+ 
+     it('leaves the page URL unchanged', async () => {
+-      mockSpotifyCase(SPOTIFY_TRACK.link, answerJson({}, 404))
++      mockSpotifyCase({ oembed: answerJson({}, 404) })
+       await convertAndSettle(SPOTIFY_TRACK_RAW)
+       expect(sharedLink()).toBeNull()
+     })
+@@ -320,7 +322,7 @@ describe('useConversion', () => {
+   describe('after unmount', () => {
+     it('does not replace the page URL when the lookup finishes', async () => {
+       const pending = deferred<Response>()
+-      const { loads } = mockSpotifyCase(SPOTIFY_TRACK.link, () => pending.promise)
++      const { loads } = mockSpotifyCase({ oembed: () => pending.promise })
+       const { result, unmount } = renderHook(() => useConversion())
+       act(() => result.current.convert(SPOTIFY_TRACK_RAW))
+       unmount()
+diff --git a/tests/lib/api.test.ts b/tests/lib/api.test.ts
+index dc499d8..d1c651a 100644
+--- a/tests/lib/api.test.ts
++++ b/tests/lib/api.test.ts
+@@ -12,6 +12,11 @@ import type { Conversion, ParsedLink } from '../../src/lib/types'
+ import {
+   APPLE_ALBUM,
+   APPLE_TRACK,
++  APPLE_TRACK_APP_SEARCH,
++  APPLE_TRACK_ART,
++  APPLE_TRACK_ARTIST,
++  APPLE_TRACK_SEARCHES,
++  APPLE_TRACK_TITLE,
+   NOTHING_LIKELY,
+   REPORTED,
+   REPORTED_CANDIDATES,
+@@ -19,6 +24,9 @@ import {
+   REPORTED_TITLE,
+   SPOTIFY_SHORT,
+   SPOTIFY_TRACK,
++  SPOTIFY_TRACK_CANDIDATES,
++  SPOTIFY_TRACK_THUMB,
++  SPOTIFY_TRACK_TITLE,
+   UNIQUE,
+   UNIQUE_CANDIDATES,
+   UNIQUE_TITLE,
+@@ -52,26 +60,15 @@ const ITUNES_URL = 'https://itunes.apple.com/search?term=queen&entity=song'
+ // What the Spotify track link converts to, with the track oEmbed and the songs
+ // search: Queen and The Petersens both match, so no artist is picked.
+ const SPOTIFY_TRACK_CONVERSION: Conversion = {
+-  title: 'Bohemian Rhapsody - Remastered 2011',
++  title: SPOTIFY_TRACK_TITLE,
+   artist: '',
+-  art: 'https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02ce4f1737bc8a646c8c4bd25a',
++  art: SPOTIFY_TRACK_THUMB,
+   links: {
+     apple: 'https://music.apple.com/us/search?term=Bohemian%20Rhapsody%20-%20Remastered%202011',
+     spotify: SPOTIFY_TRACK.link,
+     ytm: 'https://music.youtube.com/search?q=Bohemian%20Rhapsody%20-%20Remastered%202011',
+   },
+-  candidates: [
+-    {
+-      artist: 'Queen',
+-      title: 'Bohemian Rhapsody',
+-      url: 'https://music.apple.com/us/album/bohemian-rhapsody/1440806041?i=1440806768',
+-    },
+-    {
+-      artist: 'The Petersens',
+-      title: 'Bohemian Rhapsody',
+-      url: 'https://music.apple.com/us/album/bohemian-rhapsody/1564530719?i=1564530724',
+-    },
+-  ],
++  candidates: SPOTIFY_TRACK_CANDIDATES,
+   exact: { apple: false, spotify: true, ytm: false },
+   likely: NOTHING_LIKELY,
+ }
+@@ -154,7 +151,7 @@ describe('lookupLink', () => {
+     })
+ 
+     it('make one iTunes album lookup and no fetch for an Apple album link', async () => {
+-      const { fetchMock, loads } = mockAppleCase({ data: fixture('itunes-lookup-album.json') })
++      const { fetchMock, loads } = mockAppleCase({ itunes: { data: fixture('itunes-lookup-album.json') } })
+       await lookupLink(APPLE_ALBUM)
+       expect(fetchedUrls(fetchMock)).toEqual([])
+       expect(loads.map((l) => l.src.startsWith(itunesLookupUrl(APPLE_ALBUM)))).toEqual([true])
+@@ -166,23 +163,19 @@ describe('lookupLink', () => {
+       expect(await lookupLink(APPLE_TRACK)).toEqual({
+         parsed: APPLE_TRACK,
+         conversion: {
+-          title: 'Bohemian Rhapsody',
+-          artist: 'Queen',
+-          art: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/27/0d/0e/270d0e2b/source/300x300bb.jpg',
+-          links: {
+-            apple: 'https://music.apple.com/us/album/bohemian-rhapsody/1440806041?i=1440806768',
+-            spotify: 'https://open.spotify.com/search/Bohemian%20Rhapsody%20Queen',
+-            ytm: 'https://music.youtube.com/search?q=Bohemian%20Rhapsody%20Queen',
+-          },
++          title: APPLE_TRACK_TITLE,
++          artist: APPLE_TRACK_ARTIST,
++          art: APPLE_TRACK_ART,
++          links: { apple: APPLE_TRACK.link, ...APPLE_TRACK_SEARCHES },
+           exact: { apple: true, spotify: false, ytm: false },
+           likely: NOTHING_LIKELY,
+-          spotifyAppSearch: 'spotify:search:Bohemian%20Rhapsody%20Queen',
++          spotifyAppSearch: APPLE_TRACK_APP_SEARCH,
+         },
+       })
+     })
+ 
+     it('treat a failed iTunes JSONP load as no results and use the slug as the title', async () => {
+-      mockAppleCase('error')
++      mockAppleCase({ itunes: 'error' })
+       const { conversion } = await lookupLink(APPLE_TRACK)
+       expect(conversion).toEqual(withSearchFallbacks(fromItunesLookup(null, APPLE_TRACK)))
+       expect(conversion?.title).toBe('Bohemian Rhapsody')
+@@ -191,7 +184,7 @@ describe('lookupLink', () => {
+ 
+     it('treat an iTunes JSONP timeout as no results', async () => {
+       vi.useFakeTimers()
+-      mockAppleCase('hang')
++      mockAppleCase({ itunes: 'hang' })
+       const result = lookupLink(APPLE_TRACK)
+       await vi.advanceTimersByTimeAsync(JSONP_TIMEOUT)
+       const { conversion } = await result
+@@ -199,7 +192,7 @@ describe('lookupLink', () => {
+     })
+ 
+     it('use the slug as the title and a blank artist when iTunes returns no results', async () => {
+-      mockAppleCase({ data: fixture('itunes-lookup-empty.json') })
++      mockAppleCase({ itunes: { data: fixture('itunes-lookup-empty.json') } })
+       const { conversion } = await lookupLink(APPLE_TRACK)
+       expect(conversion?.title).toBe('Bohemian Rhapsody')
+       expect(conversion?.artist).toBe('')
+@@ -208,7 +201,7 @@ describe('lookupLink', () => {
+     })
+ 
+     it('make no further request after a failed iTunes load', async () => {
+-      const { fetchMock, loads } = mockAppleCase('error')
++      const { fetchMock, loads } = mockAppleCase({ itunes: 'error' })
+       await lookupLink(APPLE_TRACK)
+       expect(fetchedUrls(fetchMock)).toEqual([])
+       expect(loads).toHaveLength(1)
+@@ -216,7 +209,7 @@ describe('lookupLink', () => {
+ 
+     it('return a null conversion when there is no title from iTunes or the slug', async () => {
+       const noSlug: ParsedLink = { ...APPLE_TRACK, slug: '' }
+-      mockAppleCase({ data: fixture('itunes-lookup-empty.json') })
++      mockAppleCase({ itunes: { data: fixture('itunes-lookup-empty.json') } })
+       const { conversion } = await lookupLink(noSlug)
+       expect(conversion).toBeNull()
+     })
+@@ -232,7 +225,7 @@ describe('lookupLink', () => {
+     it('search iTunes over JSONP for the oEmbed title', async () => {
+       const { loads } = mockSpotifyCase()
+       await lookupLink(SPOTIFY_TRACK)
+-      const expected = itunesSearchUrl('Bohemian Rhapsody - Remastered 2011', 'track')
++      const expected = itunesSearchUrl(SPOTIFY_TRACK_TITLE, 'track')
+       expect(loads.map((l) => l.src.startsWith(expected))).toEqual([true])
+     })
+ 
+@@ -246,7 +239,7 @@ describe('lookupLink', () => {
+     })
+ 
+     it('treat a failed iTunes JSONP load as no results', async () => {
+-      mockSpotifyCase(SPOTIFY_TRACK.link, undefined, 'error')
++      mockSpotifyCase({ itunes: 'error' })
+       const { conversion } = await lookupLink(SPOTIFY_TRACK)
+       expect(conversion).toEqual(
+         withSearchFallbacks(fromSpotifyOembed(fixture('spotify-oembed-track.json'), null, SPOTIFY_TRACK)),
+@@ -255,7 +248,7 @@ describe('lookupLink', () => {
+     })
+ 
+     it('return a null conversion when the oEmbed request fails', async () => {
+-      mockSpotifyCase(SPOTIFY_TRACK.link, failsToFetch)
++      mockSpotifyCase({ oembed: failsToFetch })
+       const { conversion } = await lookupLink(SPOTIFY_TRACK)
+       expect(conversion).toBeNull()
+     })
+@@ -263,14 +256,14 @@ describe('lookupLink', () => {
+     it.each([404, 429, 500])(
+       'return a null conversion when oEmbed answers %i',
+       async (status) => {
+-        mockSpotifyCase(SPOTIFY_TRACK.link, answerJson({}, status))
++        mockSpotifyCase({ oembed: answerJson({}, status) })
+         const { conversion } = await lookupLink(SPOTIFY_TRACK)
+         expect(conversion).toBeNull()
+       },
+     )
+ 
+     it('make exactly one request and no iTunes request when the oEmbed request fails', async () => {
+-      const { fetchMock, loads } = mockSpotifyCase(SPOTIFY_TRACK.link, failsToFetch)
++      const { fetchMock, loads } = mockSpotifyCase({ oembed: failsToFetch })
+       await lookupLink(SPOTIFY_TRACK)
+       expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(SPOTIFY_TRACK.link)])
+       expect(loads).toHaveLength(0)
+@@ -279,7 +272,7 @@ describe('lookupLink', () => {
+     it.each([404, 429, 500])(
+       'make exactly one request and no iTunes request when oEmbed answers %i',
+       async (status) => {
+-        const { fetchMock, loads } = mockSpotifyCase(SPOTIFY_TRACK.link, answerJson({}, status))
++        const { fetchMock, loads } = mockSpotifyCase({ oembed: answerJson({}, status) })
+         await lookupLink(SPOTIFY_TRACK)
+         expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(SPOTIFY_TRACK.link)])
+         expect(loads).toHaveLength(0)
+@@ -287,7 +280,7 @@ describe('lookupLink', () => {
+     )
+ 
+     it('return the parsed link they were given when the oEmbed request fails', async () => {
+-      mockSpotifyCase(SPOTIFY_TRACK.link, failsToFetch)
++      mockSpotifyCase({ oembed: failsToFetch })
+       const { parsed } = await lookupLink(SPOTIFY_TRACK)
+       expect(parsed).toEqual(SPOTIFY_TRACK)
+     })
+@@ -297,10 +290,9 @@ describe('lookupLink', () => {
+     it.each(['', '   '])(
+       'return a null conversion after one request and no iTunes search when the oEmbed title is %j',
+       async (title) => {
+-        const { fetchMock, loads } = mockSpotifyCase(
+-          SPOTIFY_TRACK.link,
+-          answerJson({ ...fixture<object>('spotify-oembed-track.json'), title }),
+-        )
++        const { fetchMock, loads } = mockSpotifyCase({
++          oembed: answerJson({ ...fixture<object>('spotify-oembed-track.json'), title }),
++        })
+         const { conversion } = await lookupLink(SPOTIFY_TRACK)
+         expect(conversion).toBeNull()
+         expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(SPOTIFY_TRACK.link)])
+@@ -311,7 +303,7 @@ describe('lookupLink', () => {
+     it('return a null conversion and no iTunes search when the oEmbed has no title', async () => {
+       const untitled = fixture<Record<string, unknown>>('spotify-oembed-track.json')
+       delete untitled.title
+-      const { loads } = mockSpotifyCase(SPOTIFY_TRACK.link, answerJson(untitled))
++      const { loads } = mockSpotifyCase({ oembed: answerJson(untitled) })
+       const { conversion } = await lookupLink(SPOTIFY_TRACK)
+       expect(conversion).toBeNull()
+       expect(loads).toHaveLength(0)
+@@ -351,13 +343,13 @@ describe('lookupLink', () => {
+ 
+   describe('Spotify short links', () => {
+     it('fetch only the oEmbed for the short link, once', async () => {
+-      const { fetchMock } = mockSpotifyCase(SPOTIFY_SHORT.link)
++      const { fetchMock } = mockSpotifyCase({ link: SPOTIFY_SHORT.link })
+       await lookupLink(SPOTIFY_SHORT)
+       expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(SPOTIFY_SHORT.link)])
+     })
+ 
+     it('return the parsed link resolved from the oEmbed player URL and its conversion, with the canonical link as the exact Spotify link', async () => {
+-      mockSpotifyCase(SPOTIFY_SHORT.link)
++      mockSpotifyCase({ link: SPOTIFY_SHORT.link })
+       expect(await lookupLink(SPOTIFY_SHORT)).toEqual({
+         parsed: SPOTIFY_TRACK,
+         conversion: SPOTIFY_TRACK_CONVERSION,
+@@ -365,17 +357,20 @@ describe('lookupLink', () => {
+     })
+ 
+     it('search iTunes albums when the short link resolves to an album', async () => {
+-      const { loads } = mockSpotifyCase(SPOTIFY_SHORT.link, answerJson(fixture('spotify-oembed-album.json')))
++      const { loads } = mockSpotifyCase({
++        link: SPOTIFY_SHORT.link,
++        oembed: answerJson(fixture('spotify-oembed-album.json')),
++      })
+       await lookupLink(SPOTIFY_SHORT)
+       const expected = itunesSearchUrl('A Night At The Opera (2011 Remaster)', 'album')
+       expect(loads.map((l) => l.src.startsWith(expected))).toEqual([true])
+     })
+ 
+     it('return a null conversion and the unresolved link when oEmbed has no player', async () => {
+-      const { fetchMock, loads } = mockSpotifyCase(
+-        SPOTIFY_SHORT.link,
+-        answerJson(fixture('spotify-oembed-no-player.json')),
+-      )
++      const { fetchMock, loads } = mockSpotifyCase({
++        link: SPOTIFY_SHORT.link,
++        oembed: answerJson(fixture('spotify-oembed-no-player.json')),
++      })
+       const { conversion, parsed } = await lookupLink(SPOTIFY_SHORT)
+       expect(conversion).toBeNull()
+       expect(parsed).toEqual(SPOTIFY_SHORT)
+@@ -384,7 +379,7 @@ describe('lookupLink', () => {
+     })
+ 
+     it('return a null conversion and the unresolved link when the oEmbed request fails', async () => {
+-      const { fetchMock, loads } = mockSpotifyCase(SPOTIFY_SHORT.link, failsToFetch)
++      const { fetchMock, loads } = mockSpotifyCase({ link: SPOTIFY_SHORT.link, oembed: failsToFetch })
+       const { conversion, parsed } = await lookupLink(SPOTIFY_SHORT)
+       expect(conversion).toBeNull()
+       expect(parsed).toEqual(SPOTIFY_SHORT)
+@@ -437,7 +432,7 @@ describe('lookupLink', () => {
+     })
+ 
+     it('offers no candidates and still a title-only Apple search when iTunes finds nothing', async () => {
+-      mockReportedCase({ data: fixture('itunes-search-empty.json') })
++      mockReportedCase({ itunes: { data: fixture('itunes-search-empty.json') } })
+       const { conversion } = await lookupLink(REPORTED)
+       expect(conversion?.title).toBe(REPORTED_TITLE)
+       expect(conversion?.artist).toBe('')
+@@ -447,7 +442,7 @@ describe('lookupLink', () => {
+     })
+ 
+     it('offers no candidates and still a title-only Apple search when the iTunes JSONP load fails', async () => {
+-      mockReportedCase('error')
++      mockReportedCase({ itunes: 'error' })
+       const { conversion } = await lookupLink(REPORTED)
+       expect(conversion?.title).toBe(REPORTED_TITLE)
+       expect(conversion?.artist).toBe('')
+@@ -458,7 +453,7 @@ describe('lookupLink', () => {
+ 
+     it('offers no candidates and still a title-only Apple search when the iTunes JSONP load times out', async () => {
+       vi.useFakeTimers()
+-      const { fetchMock, loads } = mockReportedCase('hang')
++      const { fetchMock, loads } = mockReportedCase({ itunes: 'hang' })
+       const result = lookupLink(REPORTED)
+       await vi.advanceTimersByTimeAsync(JSONP_TIMEOUT)
+       const { conversion } = await result
+@@ -471,14 +466,14 @@ describe('lookupLink', () => {
+     })
+ 
+     it('makes no further request after a failed iTunes load', async () => {
+-      const { fetchMock, loads } = mockReportedCase('error')
++      const { fetchMock, loads } = mockReportedCase({ itunes: 'error' })
+       await lookupLink(REPORTED)
+       expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(REPORTED.link)])
+       expect(loads).toHaveLength(1)
+     })
+ 
+     it('returns a null conversion after exactly one request when the oEmbed request fails', async () => {
+-      const { fetchMock, loads } = mockSpotifyCase(REPORTED.link, failsToFetch)
++      const { fetchMock, loads } = mockSpotifyCase({ link: REPORTED.link, oembed: failsToFetch })
+       const { conversion } = await lookupLink(REPORTED)
+       expect(conversion).toBeNull()
+       expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(REPORTED.link)])
+diff --git a/tests/lib/lookup.test.ts b/tests/lib/lookup.test.ts
+index 46d5d4e..19ffdf2 100644
+--- a/tests/lib/lookup.test.ts
++++ b/tests/lib/lookup.test.ts
+@@ -10,11 +10,17 @@ import {
+ import {
+   APPLE_ALBUM,
+   APPLE_TRACK,
++  APPLE_TRACK_ART,
++  APPLE_TRACK_ARTIST,
++  APPLE_TRACK_TITLE,
+   REPORTED,
+   REPORTED_CANDIDATES,
+   REPORTED_THUMB,
+   SPOTIFY_ALBUM,
+   SPOTIFY_TRACK,
++  SPOTIFY_TRACK_CANDIDATES,
++  SPOTIFY_TRACK_THUMB,
++  SPOTIFY_TRACK_TITLE,
+   UNIQUE,
+   UNIQUE_CANDIDATES,
+ } from '../support/cases'
+@@ -22,10 +28,6 @@ import { fixture } from '../support/fixtures'
+ 
+ const ARTWORK_100 =
+   'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/27/0d/0e/270d0e2b/source/100x100bb.jpg'
+-const ARTWORK_300 =
+-  'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/27/0d/0e/270d0e2b/source/300x300bb.jpg'
+-const OEMBED_THUMB =
+-  'https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02ce4f1737bc8a646c8c4bd25a'
+ 
+ describe('itunesLookupUrl', () => {
+   it('looks up a track by id with entity=song in the US store', () => {
+@@ -46,9 +48,9 @@ describe('itunesLookupUrl', () => {
+ describe('fromItunesLookup', () => {
+   it('maps the track name, artist and upsized artwork, and keeps the Apple link', () => {
+     expect(fromItunesLookup(fixture('itunes-lookup-song.json'), APPLE_TRACK)).toEqual({
+-      title: 'Bohemian Rhapsody',
+-      artist: 'Queen',
+-      art: ARTWORK_300,
++      title: APPLE_TRACK_TITLE,
++      artist: APPLE_TRACK_ARTIST,
++      art: APPLE_TRACK_ART,
+       links: { apple: APPLE_TRACK.link },
+     })
+   })
+@@ -61,7 +63,7 @@ describe('fromItunesLookup', () => {
+   it('upsizes the artwork from 100x100 to 300x300', () => {
+     const lookup = fromItunesLookup(fixture('itunes-lookup-song.json'), APPLE_TRACK)
+     expect(lookup.art).not.toBe(ARTWORK_100)
+-    expect(lookup.art).toBe(ARTWORK_300)
++    expect(lookup.art).toBe(APPLE_TRACK_ART)
+   })
+ 
+   it('falls back to the collection name when there is no track name', () => {
+@@ -122,9 +124,9 @@ describe('resolveSpotifyShortLink', () => {
+ 
+ describe('itunesSearchUrl', () => {
+   it('searches songs by title, limited to 5 results in the US store', () => {
+-    const url = new URL(itunesSearchUrl('Bohemian Rhapsody - Remastered 2011', 'track'))
++    const url = new URL(itunesSearchUrl(SPOTIFY_TRACK_TITLE, 'track'))
+     expect(url.origin + url.pathname).toBe('https://itunes.apple.com/search')
+-    expect(url.searchParams.get('term')).toBe('Bohemian Rhapsody - Remastered 2011')
++    expect(url.searchParams.get('term')).toBe(SPOTIFY_TRACK_TITLE)
+     expect(url.searchParams.get('entity')).toBe('song')
+     expect(url.searchParams.get('limit')).toBe('5')
+     expect(url.searchParams.get('country')).toBe('us')
+@@ -287,8 +289,8 @@ describe('fromSpotifyOembed', () => {
+       fixture('itunes-search-empty.json'),
+       SPOTIFY_TRACK,
+     )
+-    expect(lookup.title).toBe('Bohemian Rhapsody - Remastered 2011')
+-    expect(lookup.art).toBe(OEMBED_THUMB)
++    expect(lookup.title).toBe(SPOTIFY_TRACK_TITLE)
++    expect(lookup.art).toBe(SPOTIFY_TRACK_THUMB)
+     expect(lookup.artist).toBe('')
+     expect(lookup.links).toEqual({ spotify: SPOTIFY_TRACK.link })
+     expect(lookup.candidates ?? []).toEqual([])
+@@ -406,18 +408,7 @@ describe('fromSpotifyOembed', () => {
+         fixture('itunes-search-songs.json'),
+         SPOTIFY_TRACK,
+       )
+-      expect(lookup.candidates).toEqual([
+-        {
+-          artist: 'Queen',
+-          title: 'Bohemian Rhapsody',
+-          url: 'https://music.apple.com/us/album/bohemian-rhapsody/1440806041?i=1440806768',
+-        },
+-        {
+-          artist: 'The Petersens',
+-          title: 'Bohemian Rhapsody',
+-          url: 'https://music.apple.com/us/album/bohemian-rhapsody/1564530719?i=1564530724',
+-        },
+-      ])
++      expect(lookup.candidates).toEqual(SPOTIFY_TRACK_CANDIDATES)
+     })
+ 
+     it('picks Queen when its only matching result comes after its "(Live Aid)" result', () => {
+diff --git a/tests/lib/share.test.ts b/tests/lib/share.test.ts
+index 7fb9120..8ba4622 100644
+--- a/tests/lib/share.test.ts
++++ b/tests/lib/share.test.ts
+@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
+ import { withSearchFallbacks } from '../../src/lib/links'
+ import { fromSpotifyOembed } from '../../src/lib/lookup'
+ import { shareText } from '../../src/lib/share'
+-import { SPOTIFY_TRACK, UNIQUE } from '../support/cases'
++import { APPLE_TRACK, SPOTIFY_TRACK, UNIQUE } from '../support/cases'
+ import { fixture } from '../support/fixtures'
+ 
+ const links = {
+-  apple: 'https://music.apple.com/us/album/bohemian-rhapsody/1440806041?i=1440806768',
++  apple: APPLE_TRACK.link,
+   spotify: SPOTIFY_TRACK.link,
+   ytm: 'https://music.youtube.com/watch?v=fJ9rUzIMcZQ',
+ }
+diff --git a/tests/support/cases.ts b/tests/support/cases.ts
+index 0def369..194b3a6 100644
+--- a/tests/support/cases.ts
++++ b/tests/support/cases.ts
+@@ -36,6 +36,36 @@ export const APPLE_ALBUM: ParsedLink = {
+   link: 'https://music.apple.com/us/album/a-night-at-the-opera-2011-remaster/1440806041',
+ }
+ 
++// What the Spotify track looks up to, from spotify-oembed-track.json and
++// itunes-search-songs.json: Queen and The Petersens both match its title.
++export const SPOTIFY_TRACK_TITLE = 'Bohemian Rhapsody - Remastered 2011'
++export const SPOTIFY_TRACK_THUMB =
++  'https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02ce4f1737bc8a646c8c4bd25a'
++export const SPOTIFY_TRACK_CANDIDATES: ArtistCandidate[] = [
++  {
++    artist: 'Queen',
++    title: 'Bohemian Rhapsody',
++    url: APPLE_TRACK.link,
++  },
++  {
++    artist: 'The Petersens',
++    title: 'Bohemian Rhapsody',
++    url: 'https://music.apple.com/us/album/bohemian-rhapsody/1564530719?i=1564530724',
++  },
++]
++
++// What the Apple track looks up to, from itunes-lookup-song.json, and the
++// "title artist" searches built from it.
++export const APPLE_TRACK_TITLE = 'Bohemian Rhapsody'
++export const APPLE_TRACK_ARTIST = 'Queen'
++export const APPLE_TRACK_ART =
++  'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/27/0d/0e/270d0e2b/source/300x300bb.jpg'
++export const APPLE_TRACK_SEARCHES = {
++  spotify: 'https://open.spotify.com/search/Bohemian%20Rhapsody%20Queen',
++  ytm: 'https://music.youtube.com/search?q=Bohemian%20Rhapsody%20Queen',
++}
++export const APPLE_TRACK_APP_SEARCH = 'spotify:search:Bohemian%20Rhapsody%20Queen'
++
+ // The reported case (PLAN-002 AC5–AC7): oEmbed has no artist, and the iTunes
+ // title search returns several artists. From spotify-oembed-aint-gettin-high.json
+ // and itunes-search-aint-gettin-high.json.
+@@ -122,7 +152,9 @@ export const expectedShareText = (
+ // fetch fails the test (see mockFetchOnly).
+ 
+ // An Apple link: no fetch at all, and the iTunes lookup answers as `itunes` says.
+-export function mockAppleCase(itunes: JsonpOutcome = { data: fixture('itunes-lookup-song.json') }) {
++export function mockAppleCase({
++  itunes = { data: fixture('itunes-lookup-song.json') },
++}: { itunes?: JsonpOutcome } = {}) {
+   const fetchMock = mockFetchOnly({})
+   const loads = mockJsonp(() => itunes)
+   return { fetchMock, loads }
+@@ -135,22 +167,22 @@ export const answerItunesSearchByEntity = (src: string): JsonpOutcome => ({
+ })
+ 
+ // A Spotify link: oEmbed answers `link` as `oembed` says, and iTunes search
+-// answers as `itunes` says (by default, by entity).
+-export function mockSpotifyCase(
+-  link: string = SPOTIFY_TRACK.link,
+-  oembed: FetchAnswer = answerJson(fixture('spotify-oembed-track.json')),
+-  itunes: JsonpOutcome | ((src: string) => JsonpOutcome) = answerItunesSearchByEntity,
+-) {
++// answers as `itunes` says (when not given, by entity).
++export function mockSpotifyCase({
++  link = SPOTIFY_TRACK.link,
++  oembed = answerJson(fixture('spotify-oembed-track.json')),
++  itunes,
++}: { link?: string; oembed?: FetchAnswer; itunes?: JsonpOutcome } = {}) {
+   const fetchMock = mockFetchOnly({ [spotifyOembedUrl(link)]: oembed })
+-  const loads = mockJsonp(typeof itunes === 'function' ? itunes : () => itunes)
++  const loads = mockJsonp(itunes === undefined ? answerItunesSearchByEntity : () => itunes)
+   return { fetchMock, loads }
+ }
+ 
+ // The reported link: oEmbed answers with the reported response, and iTunes
+ // search answers as `itunes` says.
+-export function mockReportedCase(
+-  itunes: JsonpOutcome = { data: fixture('itunes-search-aint-gettin-high.json') },
+-) {
++export function mockReportedCase({
++  itunes = { data: fixture('itunes-search-aint-gettin-high.json') },
++}: { itunes?: JsonpOutcome } = {}) {
+   const fetchMock = mockFetchOnly({
+     [spotifyOembedUrl(REPORTED.link)]: answerJson(fixture('spotify-oembed-aint-gettin-high.json')),
+   })
