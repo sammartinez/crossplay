@@ -5,6 +5,11 @@ import App from '../src/App'
 import { spotifyOembedUrl } from '../src/lib/lookup'
 import {
   APPLE_TRACK,
+  APPLE_TRACK_APP_SEARCH,
+  APPLE_TRACK_ART,
+  APPLE_TRACK_ARTIST,
+  APPLE_TRACK_SEARCHES,
+  APPLE_TRACK_TITLE,
   INVALID_LINK_MESSAGE,
   LOOKING_UP_MESSAGE,
   NOT_FOUND_MESSAGE,
@@ -14,6 +19,7 @@ import {
   REPORTED_TITLE,
   SPOTIFY_TRACK,
   SPOTIFY_TRACK_RAW,
+  SPOTIFY_TRACK_TITLE,
   UNIQUE,
   UNIQUE_CANDIDATES,
   UNIQUE_TITLE,
@@ -46,20 +52,12 @@ const APP_LINK_NAME = 'Search in Spotify app'
 
 const NOT_A_MUSIC_LINK = 'https://example.com/track/123'
 
-// From spotify-oembed-track.json
-const SPOTIFY_TITLE = 'Bohemian Rhapsody - Remastered 2011'
-
-// An Apple song link, from itunes-lookup-song.json.
-const APPLE_TITLE = 'Bohemian Rhapsody'
-const APPLE_ARTIST = 'Queen'
-const APPLE_ART =
-  'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/27/0d/0e/270d0e2b/source/300x300bb.jpg'
+// The Apple song link's platform links, by link name.
 const APPLE_LINKS = {
   'Apple Music': APPLE_TRACK.link,
-  Spotify: 'https://open.spotify.com/search/Bohemian%20Rhapsody%20Queen',
-  'YouTube Music': 'https://music.youtube.com/search?q=Bohemian%20Rhapsody%20Queen',
+  Spotify: APPLE_TRACK_SEARCHES.spotify,
+  'YouTube Music': APPLE_TRACK_SEARCHES.ytm,
 }
-const APPLE_APP_SEARCH = 'spotify:search:Bohemian%20Rhapsody%20Queen'
 
 // The reported case (PLAN-002 AC5–AC7).
 const TITLE_SEARCH = {
@@ -197,7 +195,7 @@ describe('App', () => {
       fireEvent.paste(input())
       fireEvent.change(input(), { target: { value: SPOTIFY_TRACK_RAW } })
       await waitForResult()
-      expect(screen.getByText(SPOTIFY_TITLE)).toBeInTheDocument()
+      expect(screen.getByText(SPOTIFY_TRACK_TITLE)).toBeInTheDocument()
     })
   })
 
@@ -250,8 +248,8 @@ describe('App', () => {
       render(<App />)
       submit(APPLE_TRACK.link)
       await waitForResult()
-      expect(screen.getByText(APPLE_TITLE)).toBeInTheDocument()
-      expect(screen.getByText(APPLE_ARTIST)).toBeInTheDocument()
+      expect(screen.getByText(APPLE_TRACK_TITLE)).toBeInTheDocument()
+      expect(screen.getByText(APPLE_TRACK_ARTIST)).toBeInTheDocument()
     })
 
     it('shows the artwork when there is one', async () => {
@@ -259,7 +257,7 @@ describe('App', () => {
       render(<App />)
       submit(APPLE_TRACK.link)
       await waitForResult()
-      expect(artwork()).toHaveAttribute('src', APPLE_ART)
+      expect(artwork()).toHaveAttribute('src', APPLE_TRACK_ART)
       expect(artwork()).toBeVisible()
     })
 
@@ -328,7 +326,7 @@ describe('App', () => {
       render(<App />)
       submit(APPLE_TRACK.link)
       await waitForResult()
-      expect(platformLink(APP_LINK_NAME)).toHaveAttribute('href', APPLE_APP_SEARCH)
+      expect(platformLink(APP_LINK_NAME)).toHaveAttribute('href', APPLE_TRACK_APP_SEARCH)
     })
 
     it('shows no artist picker', async () => {
@@ -344,8 +342,8 @@ describe('App', () => {
       render(<App />)
       submit(APPLE_TRACK.link)
       await waitForResult()
-      expect(screen.getByText(APPLE_TITLE)).toBeInTheDocument()
-      expect(screen.queryByText(APPLE_ARTIST)).not.toBeInTheDocument()
+      expect(screen.getByText(APPLE_TRACK_TITLE)).toBeInTheDocument()
+      expect(screen.queryByText(APPLE_TRACK_ARTIST)).not.toBeInTheDocument()
       expect(within(row('Apple Music')).getByText('EXACT')).toBeInTheDocument()
       expect(within(row('Spotify')).getByText('SEARCH')).toBeInTheDocument()
       expect(within(row('YouTube Music')).getByText('SEARCH')).toBeInTheDocument()
@@ -390,7 +388,7 @@ describe('App', () => {
       submit(NOT_A_MUSIC_LINK)
       expect(status()).toHaveClass('err')
       expect(queryPlatformLink('Apple Music')).not.toBeInTheDocument()
-      expect(screen.queryByText(APPLE_TITLE)).not.toBeInTheDocument()
+      expect(screen.queryByText(APPLE_TRACK_TITLE)).not.toBeInTheDocument()
     })
 
     it('drops the error style once a new lookup starts', () => {
@@ -417,7 +415,7 @@ describe('App', () => {
       render(<App />)
       await waitForResult()
       expect(fetchedUrls(fetchMock)).toEqual([spotifyOembedUrl(SPOTIFY_TRACK.link)])
-      expect(screen.getByText(SPOTIFY_TITLE)).toBeInTheDocument()
+      expect(screen.getByText(SPOTIFY_TRACK_TITLE)).toBeInTheDocument()
     })
 
     it('converts an Apple link automatically with one iTunes lookup and no fetch', async () => {
@@ -425,7 +423,7 @@ describe('App', () => {
       openWithShareParam(APPLE_TRACK.link)
       render(<App />)
       await waitForResult()
-      expect(screen.getByText(APPLE_TITLE)).toBeInTheDocument()
+      expect(screen.getByText(APPLE_TRACK_TITLE)).toBeInTheDocument()
       expect(fetchMock).not.toHaveBeenCalled()
       expect(loads).toHaveLength(1)
     })
@@ -820,7 +818,7 @@ describe('App', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Copy share text' }))
       await waitFor(() =>
         expect(writeText).toHaveBeenCalledWith(
-          expectedShareText(`${APPLE_TITLE} — ${APPLE_ARTIST}`, {
+          expectedShareText(`${APPLE_TRACK_TITLE} — ${APPLE_TRACK_ARTIST}`, {
             apple: APPLE_LINKS['Apple Music'],
             spotify: APPLE_LINKS.Spotify,
             ytm: APPLE_LINKS['YouTube Music'],

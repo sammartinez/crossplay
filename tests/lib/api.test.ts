@@ -12,6 +12,11 @@ import type { Conversion, ParsedLink } from '../../src/lib/types'
 import {
   APPLE_ALBUM,
   APPLE_TRACK,
+  APPLE_TRACK_APP_SEARCH,
+  APPLE_TRACK_ART,
+  APPLE_TRACK_ARTIST,
+  APPLE_TRACK_SEARCHES,
+  APPLE_TRACK_TITLE,
   NOTHING_LIKELY,
   REPORTED,
   REPORTED_CANDIDATES,
@@ -19,6 +24,9 @@ import {
   REPORTED_TITLE,
   SPOTIFY_SHORT,
   SPOTIFY_TRACK,
+  SPOTIFY_TRACK_CANDIDATES,
+  SPOTIFY_TRACK_THUMB,
+  SPOTIFY_TRACK_TITLE,
   UNIQUE,
   UNIQUE_CANDIDATES,
   UNIQUE_TITLE,
@@ -52,26 +60,15 @@ const ITUNES_URL = 'https://itunes.apple.com/search?term=queen&entity=song'
 // What the Spotify track link converts to, with the track oEmbed and the songs
 // search: Queen and The Petersens both match, so no artist is picked.
 const SPOTIFY_TRACK_CONVERSION: Conversion = {
-  title: 'Bohemian Rhapsody - Remastered 2011',
+  title: SPOTIFY_TRACK_TITLE,
   artist: '',
-  art: 'https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02ce4f1737bc8a646c8c4bd25a',
+  art: SPOTIFY_TRACK_THUMB,
   links: {
     apple: 'https://music.apple.com/us/search?term=Bohemian%20Rhapsody%20-%20Remastered%202011',
     spotify: SPOTIFY_TRACK.link,
     ytm: 'https://music.youtube.com/search?q=Bohemian%20Rhapsody%20-%20Remastered%202011',
   },
-  candidates: [
-    {
-      artist: 'Queen',
-      title: 'Bohemian Rhapsody',
-      url: 'https://music.apple.com/us/album/bohemian-rhapsody/1440806041?i=1440806768',
-    },
-    {
-      artist: 'The Petersens',
-      title: 'Bohemian Rhapsody',
-      url: 'https://music.apple.com/us/album/bohemian-rhapsody/1564530719?i=1564530724',
-    },
-  ],
+  candidates: SPOTIFY_TRACK_CANDIDATES,
   exact: { apple: false, spotify: true, ytm: false },
   likely: NOTHING_LIKELY,
 }
@@ -166,17 +163,16 @@ describe('lookupLink', () => {
       expect(await lookupLink(APPLE_TRACK)).toEqual({
         parsed: APPLE_TRACK,
         conversion: {
-          title: 'Bohemian Rhapsody',
-          artist: 'Queen',
-          art: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/27/0d/0e/270d0e2b/source/300x300bb.jpg',
+          title: APPLE_TRACK_TITLE,
+          artist: APPLE_TRACK_ARTIST,
+          art: APPLE_TRACK_ART,
           links: {
             apple: 'https://music.apple.com/us/album/bohemian-rhapsody/1440806041?i=1440806768',
-            spotify: 'https://open.spotify.com/search/Bohemian%20Rhapsody%20Queen',
-            ytm: 'https://music.youtube.com/search?q=Bohemian%20Rhapsody%20Queen',
+            ...APPLE_TRACK_SEARCHES,
           },
           exact: { apple: true, spotify: false, ytm: false },
           likely: NOTHING_LIKELY,
-          spotifyAppSearch: 'spotify:search:Bohemian%20Rhapsody%20Queen',
+          spotifyAppSearch: APPLE_TRACK_APP_SEARCH,
         },
       })
     })
@@ -232,7 +228,7 @@ describe('lookupLink', () => {
     it('search iTunes over JSONP for the oEmbed title', async () => {
       const { loads } = mockSpotifyCase()
       await lookupLink(SPOTIFY_TRACK)
-      const expected = itunesSearchUrl('Bohemian Rhapsody - Remastered 2011', 'track')
+      const expected = itunesSearchUrl(SPOTIFY_TRACK_TITLE, 'track')
       expect(loads.map((l) => l.src.startsWith(expected))).toEqual([true])
     })
 

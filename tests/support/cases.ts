@@ -36,6 +36,36 @@ export const APPLE_ALBUM: ParsedLink = {
   link: 'https://music.apple.com/us/album/a-night-at-the-opera-2011-remaster/1440806041',
 }
 
+// What the Spotify track looks up to, from spotify-oembed-track.json and
+// itunes-search-songs.json: Queen and The Petersens both match its title.
+export const SPOTIFY_TRACK_TITLE = 'Bohemian Rhapsody - Remastered 2011'
+export const SPOTIFY_TRACK_THUMB =
+  'https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02ce4f1737bc8a646c8c4bd25a'
+export const SPOTIFY_TRACK_CANDIDATES: ArtistCandidate[] = [
+  {
+    artist: 'Queen',
+    title: 'Bohemian Rhapsody',
+    url: 'https://music.apple.com/us/album/bohemian-rhapsody/1440806041?i=1440806768',
+  },
+  {
+    artist: 'The Petersens',
+    title: 'Bohemian Rhapsody',
+    url: 'https://music.apple.com/us/album/bohemian-rhapsody/1564530719?i=1564530724',
+  },
+]
+
+// What the Apple track looks up to, from itunes-lookup-song.json, and the
+// "title artist" searches built from it.
+export const APPLE_TRACK_TITLE = 'Bohemian Rhapsody'
+export const APPLE_TRACK_ARTIST = 'Queen'
+export const APPLE_TRACK_ART =
+  'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/27/0d/0e/270d0e2b/source/300x300bb.jpg'
+export const APPLE_TRACK_SEARCHES = {
+  spotify: 'https://open.spotify.com/search/Bohemian%20Rhapsody%20Queen',
+  ytm: 'https://music.youtube.com/search?q=Bohemian%20Rhapsody%20Queen',
+}
+export const APPLE_TRACK_APP_SEARCH = 'spotify:search:Bohemian%20Rhapsody%20Queen'
+
 // The reported case (PLAN-002 AC5–AC7): oEmbed has no artist, and the iTunes
 // title search returns several artists. From spotify-oembed-aint-gettin-high.json
 // and itunes-search-aint-gettin-high.json.
